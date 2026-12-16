@@ -107,7 +107,8 @@ def ambil_benchmark(pengulangan, n_maksimal):
         if n <= n_maksimal:
             daftar_n.append(n)
     return jalankan_benchmark(data_terurut, daftar_n=daftar_n, pengulangan=pengulangan,
-                              ikut_linear=False, daftar_skenario=["Worst"])
+                              ikut_linear=False,
+                              daftar_skenario=["Best", "Worst", "Average"])
 
 
 def format_angka(nilai, desimal=3):
@@ -395,57 +396,86 @@ if len(jejak) > 0:
         st.dataframe(tabel_jejak, hide_index=True, width="stretch")
 
 
+INFO_SKENARIO = {
+    "Terburuk (worst case)": {
+        "kode": "Worst",
+        "singkat": "worst case",
+        "penjelasan": "target tidak ada di data, jadi pencarian berjalan sampai daerah pencarian habis",
+        "catatan_operasi": "jumlah perbandingan = ⌊log₂n⌋ + 1, yaitu Θ(log n). "
+                           "Ini yang menentukan kelas kompleksitas O(log n).",
+    },
+    "Terbaik (best case)": {
+        "kode": "Best",
+        "singkat": "best case",
+        "penjelasan": "target tepat di indeks tengah, jadi langsung ketemu di langkah pertama",
+        "catatan_operasi": "jumlah perbandingan selalu 1 berapa pun n-nya, yaitu Θ(1).",
+    },
+    "Rata-rata (average case)": {
+        "kode": "Average",
+        "singkat": "average case",
+        "penjelasan": "rata-rata dari 100 target acak yang ada di data",
+        "catatan_operasi": "jumlah perbandingan rata-rata mendekati log₂n − 1, "
+                           "jadi tetap Θ(log n), hanya sedikit di bawah worst case.",
+    },
+}
+
+with st.container(border=True):
+    st.markdown('<p class="judul-kartu">Analisis Running Time</p>', unsafe_allow_html=True)
+    pilihan_skenario = st.radio(
+        "Skenario pengujian",
+        ["Terburuk (worst case)", "Terbaik (best case)", "Rata-rata (average case)"],
+        horizontal=True,
+        help="Jumlah langkah pencarian biner bergantung pada posisi target, "
+             "jadi running time diuji dalam tiga skenario.",
+    )
+    info_skenario = INFO_SKENARIO[pilihan_skenario]
+    st.caption(f"Skenario {info_skenario['singkat']}: {info_skenario['penjelasan']}. Diuji untuk n = 1 sampai {format_angka(n, 0)}.")
+
+kode_skenario = info_skenario["kode"]
+
 daftar_n = []
 waktu_iter = []
 waktu_rek = []
-operasi = []
+hasil_skenario = []
 for baris in hasil_benchmark:
-    daftar_n.append(baris["n"])
-    waktu_iter.append(baris["waktu_iteratif_us"])
-    waktu_rek.append(baris["waktu_rekursif_us"])
-    operasi.append(baris["jumlah_operasi"])
+    if baris["skenario"] == kode_skenario:
+        hasil_skenario.append(baris)
+        daftar_n.append(baris["n"])
+        waktu_iter.append(baris["waktu_iteratif_us"])
+        waktu_rek.append(baris["waktu_rekursif_us"])
 
-kolom_g1, kolom_g2 = st.columns(2)
-with kolom_g1:
-    with st.container(border=True):
-        fig = grafik_dasar("Runtime Analysis", "Waktu eksekusi worst case (µs) terhadap n",
-                           "Ukuran data (n)", "Waktu (µs)")
-        if tampil_iteratif:
-            tambah_garis(fig, daftar_n, waktu_iter, "Iteratif", WARNA_ITERATIF)
-        if tampil_rekursif:
-            tambah_garis(fig, daftar_n, waktu_rek, "Rekursif", WARNA_REKURSIF, putus_putus=True)
-        st.plotly_chart(fig, width="stretch")
-        st.markdown('<div class="catatan"><b>Bentuk kurva:</b> naik cepat di n kecil lalu makin landai, '
-                    'ciri khas fungsi logaritma. Rekursif umumnya sedikit lebih tinggi karena '
-                    'overhead pemanggilan fungsi.</div>', unsafe_allow_html=True)
 
-with kolom_g2:
-    with st.container(border=True):
-        fig = grafik_dasar("Jumlah Operasi", "Perbandingan worst case vs teori log₂(n)",
-                           "Ukuran data (n)", "Jumlah perbandingan")
-        n_halus = [1]
-        log_halus = [0]
-        for i in range(1, 201):
-            nilai_n = daftar_n[-1] * i / 200
-            if nilai_n >= 1:
-                n_halus.append(nilai_n)
-                log_halus.append(math.log2(nilai_n))
-        fig.add_trace(go.Scatter(x=n_halus, y=log_halus, name="Teori log₂(n)", mode="lines",
-                                 line=dict(color=WARNA_TEORI, width=2, dash="dot"),
-                                 hovertemplate="%{y:.2f}<extra>log₂(n)</extra>"))
-        tambah_garis(fig, daftar_n, operasi, "Iter = Rek", WARNA_ITERATIF, satuan="langkah")
-        st.plotly_chart(fig, width="stretch")
-        st.markdown('<div class="catatan"><b>Kompleksitas O(log n):</b> jumlah perbandingan worst case '
-                    '= ⌊log₂n⌋ + 1. Iteratif dan rekursif selalu sama karena keduanya membuang '
-                    'separuh data di setiap langkah.</div>', unsafe_allow_html=True)
+with st.container(border=True):
+    fig = grafik_dasar("Grafik Perbandingan Running Time",
+                       f"Iteratif vs rekursif, {info_skenario['singkat']} (µs per pencarian)",
+                       "Ukuran data (n)", "Waktu (µs)")
+    if tampil_iteratif:
+        tambah_garis(fig, daftar_n, waktu_iter, "Iteratif", WARNA_ITERATIF)
+    if tampil_rekursif:
+        tambah_garis(fig, daftar_n, waktu_rek, "Rekursif", WARNA_REKURSIF, putus_putus=True)
+    fig.update_layout(height=460)
+    st.plotly_chart(fig, width="stretch")
+
+    if kode_skenario == "Best":
+        teks_kurva = ('<b>Bentuk kurva:</b> hampir datar, karena setiap pencarian hanya butuh '
+                      '1 langkah berapa pun n-nya (Θ(1)). Di sini rekursif bisa sedikit lebih cepat: '
+                      'ia hanya dipanggil sekali lalu langsung selesai, sedangkan iteratif tetap '
+                      'menyiapkan loop dan variabel penghitung lebih dulu.')
+    else:
+        teks_kurva = ('<b>Bentuk kurva:</b> naik cepat di n kecil lalu makin landai, '
+                      'ciri khas fungsi logaritma Θ(log n). Rekursif umumnya sedikit lebih tinggi karena '
+                      'overhead pemanggilan fungsi (call stack).')
+    st.markdown(f'<div class="catatan">{teks_kurva}<br><b>Jumlah langkah:</b> '
+                f'{info_skenario["catatan_operasi"]} Iteratif dan rekursif selalu butuh langkah yang sama.</div>',
+                unsafe_allow_html=True)
 
 
 with st.container(border=True):
     st.markdown('<p class="judul-kartu">Tabel Perbandingan Running Time</p>', unsafe_allow_html=True)
-    st.caption(f"Worst case (target tidak ada di data) untuk n = 1 sampai {format_angka(n, 0)}.")
+    st.caption(f"Skenario {info_skenario['singkat']} ({info_skenario['penjelasan']}) untuk n = 1 sampai {format_angka(n, 0)}.")
 
     baris_tabel = []
-    for baris in hasil_benchmark:
+    for baris in hasil_skenario:
         isi = {"n": baris["n"]}
         if tampil_iteratif:
             isi["Iteratif (µs)"] = round(baris["waktu_iteratif_us"], 3)
@@ -455,13 +485,21 @@ with st.container(border=True):
             isi["Selisih (µs)"] = round(baris["selisih_us"], 3)
             isi["Rekursif ÷ Iteratif"] = round(baris["rasio_rek_per_iter"], 2)
             isi["Lebih cepat"] = baris["pemenang"]
-        isi["Jumlah perbandingan"] = int(baris["jumlah_operasi"])
-        isi["Teori ⌊log₂n⌋+1"] = baris["teori_log2n_plus_1"]
+
+        if kode_skenario == "Worst":
+            isi["Jumlah perbandingan"] = int(baris["jumlah_operasi"])
+            isi["Teori ⌊log₂n⌋+1"] = baris["teori_log2n_plus_1"]
+        elif kode_skenario == "Best":
+            isi["Jumlah perbandingan"] = int(baris["jumlah_operasi"])
+            isi["Teori"] = 1
+        else:
+            isi["Rata-rata perbandingan"] = round(baris["jumlah_operasi"], 2)
+            isi["log₂n"] = round(baris["log2_n"], 2)
         baris_tabel.append(isi)
 
     tabel_running_time = pd.DataFrame(baris_tabel)
     st.dataframe(tabel_running_time, hide_index=True, width="stretch")
     st.download_button("⬇️ Unduh tabel (CSV)", tabel_running_time.to_csv(index=False).encode("utf-8"),
-                       file_name="running_time_binary_search.csv", mime="text/csv")
+                       file_name=f"running_time_{kode_skenario.lower()}_case.csv", mime="text/csv")
 
 st.caption("Dataset: Indonesia Tourism Destination (Kaggle, aprabowo) · Python, Streamlit, Plotly")
