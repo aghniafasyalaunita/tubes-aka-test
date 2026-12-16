@@ -20,9 +20,9 @@ WARNA_REKURSIF = "#9b2f72"
 WARNA_TEORI = "#8a8f98"
 
 TIM = [
-    ("Nama Anggota 1", "1030124XXXXX"),
-    ("Nama Anggota 2", "1030124XXXXX"),
-    ("Nama Anggota 3", "1030124XXXXX"),
+    ("Aghnia Fasya Launita", "103012500227"),
+    ("Mariza Syalzabilla", "103012500305"),
+    ("Qhikiza Alicia", "103012500336"),
 ]
 
 st.set_page_config(
