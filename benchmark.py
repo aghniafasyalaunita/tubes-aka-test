@@ -14,9 +14,49 @@ from algoritma import (
     pencarian_linear,
 )
 
-DAFTAR_N = [1, 10, 20, 50, 100, 200, 500, 1000, 2000, 2500, 5000, 7500, 10000]
+DAFTAR_N = [1, 10, 20, 50, 100, 200, 500, 1000, 2000, 2500, 5000, 7500]
+
+
+def buat_daftar_n(jumlah_data):
+    daftar = []
+    for n in DAFTAR_N:
+        if n < jumlah_data:
+            daftar.append(n)
+    daftar.append(jumlah_data)
+    return daftar
 
 KODE_TIDAK_ADA = "99-999-999-9"
+
+
+KOLOM_DESTINASI_DIPAKAI = ["Place_Id", "Place_Name", "Category", "City", "Price", "Rating"]
+KOLOM_RATING_DIPAKAI = ["User_Id", "Place_Id", "Place_Ratings"]
+
+
+def bersihkan_data(tabel_destinasi, tabel_rating):
+    laporan = {"kunjungan_awal": len(tabel_rating), "destinasi_awal": len(tabel_destinasi)}
+
+    destinasi = tabel_destinasi[KOLOM_DESTINASI_DIPAKAI]
+    rating = tabel_rating[KOLOM_RATING_DIPAKAI]
+    laporan["kolom_dibuang"] = len(tabel_destinasi.columns) - len(KOLOM_DESTINASI_DIPAKAI)
+
+    jumlah_sebelum = len(destinasi) + len(rating)
+    destinasi = destinasi.dropna()
+    rating = rating.dropna()
+    laporan["dibuang_kosong"] = jumlah_sebelum - (len(destinasi) + len(rating))
+
+    jumlah_sebelum = len(rating)
+    place_id_valid = rating["Place_Id"].isin(destinasi["Place_Id"])
+    rating_valid = (rating["Place_Ratings"] >= 1) & (rating["Place_Ratings"] <= 5)
+    rating = rating[place_id_valid & rating_valid]
+    laporan["dibuang_tidak_valid"] = jumlah_sebelum - len(rating)
+
+    jumlah_sebelum = len(rating)
+    rating = rating.drop_duplicates()
+    laporan["dibuang_duplikat"] = jumlah_sebelum - len(rating)
+
+    laporan["kunjungan_bersih"] = len(rating)
+    laporan["destinasi_bersih"] = len(destinasi)
+    return destinasi, rating, laporan
 
 
 def muat_data_kunjungan(folder_data="data"):
@@ -30,6 +70,8 @@ def muat_data_kunjungan(folder_data="data"):
 
     tabel_destinasi = pd.read_csv(file_destinasi)
     tabel_rating = pd.read_csv(file_rating)
+
+    tabel_destinasi, tabel_rating, laporan = bersihkan_data(tabel_destinasi, tabel_rating)
 
     info_destinasi = {}
     for i in range(len(tabel_destinasi)):
@@ -84,7 +126,7 @@ def muat_data_kunjungan(folder_data="data"):
         }
 
     data_terurut = sorted(detail.keys())
-    return data_terurut, detail
+    return data_terurut, detail, laporan
 
 
 def ukur_sekali(metode, data_terurut, daftar_target, lewat):
@@ -184,10 +226,13 @@ def teori_perbandingan(n):
     return math.floor(math.log2(n)) + 1
 
 
-def jalankan_benchmark(data_lengkap, daftar_n=DAFTAR_N, pengulangan=1000,
+def jalankan_benchmark(data_lengkap, daftar_n=None, pengulangan=1000,
                        putaran=15, jumlah_target_acak=100, ikut_linear=True,
                        daftar_skenario=["Best", "Worst", "Average"]):
     acak = random.Random(2026)
+
+    if daftar_n is None:
+        daftar_n = buat_daftar_n(len(data_lengkap))
 
     semua_kasus = []
     for n in daftar_n:
@@ -435,7 +480,14 @@ Karena $a = b^d \Rightarrow 1 = 2^0$, maka $T(n) \in \Theta(n^d \log n) = \Theta
 
 
 if __name__ == "__main__":
-    data_terurut, detail = muat_data_kunjungan("data")
+    data_terurut, detail, laporan = muat_data_kunjungan("data")
+    print("=== Pembersihan data ===")
+    print(f"Kunjungan awal      : {laporan['kunjungan_awal']}")
+    print(f"Kolom dibuang       : {laporan['kolom_dibuang']} (kolom destinasi yang tidak dipakai)")
+    print(f"Dibuang (kosong)    : {laporan['dibuang_kosong']}")
+    print(f"Dibuang (tidak valid): {laporan['dibuang_tidak_valid']}")
+    print(f"Dibuang (duplikat)  : {laporan['dibuang_duplikat']}")
+    print(f"Kunjungan bersih    : {laporan['kunjungan_bersih']}\n")
     print(f"Total data: {len(data_terurut)} kode kunjungan (sudah terurut)")
     print("Contoh:", data_terurut[0], "...", data_terurut[-1])
 
